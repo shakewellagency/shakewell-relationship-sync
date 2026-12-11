@@ -37,6 +37,7 @@ final class SyncTest extends WP_UnitTestCase {
 				array( 'review_book', 'review_book' ),
 				array( 'book_parent_series', 'book_parent_series' ),
 				array( 'field_book_featured', 'field_review_featured' ),
+				array( 'related_books', 'related_books' ),
 			)
 		);
 		$this->group( 'book', array(
@@ -44,6 +45,7 @@ final class SyncTest extends WP_UnitTestCase {
 			$this->field( 'field_book_au', 'book_author_relationship', 'relationship' ),
 			$this->field( 'field_book_pp', 'book_parent_series', 'post_object', array( 'multiple' => 0 ) ),
 			$this->field( 'field_book_featured', 'featured_reviews', 'relationship', array( 'max' => 2 ) ),
+			$this->field( 'field_book_related', 'related_books', 'relationship' ),
 		) );
 		$this->group( 'series', array( $this->field( 'field_series_pp', 'book_parent_series', 'relationship' ) ) );
 		$this->group( 'review', array(
@@ -124,6 +126,15 @@ final class SyncTest extends WP_UnitTestCase {
 		$this->save( 'field_book_au', array( $this->author2 ), $this->book );
 		$this->assertSame( array(), $this->stored( $this->author, 'book_author_relationship' ) );
 		$this->assertSame( $this->strings( $this->book ), $this->stored( $this->author2, 'book_author_relationship' ) );
+	}
+
+	public function test_a_field_paired_with_itself_links_posts_of_the_same_type(): void {
+		$this->save( 'field_book_related', array( $this->book2, $this->book3 ), $this->book );
+		$this->assertSame( $this->strings( $this->book ), $this->stored( $this->book2, 'related_books' ) );
+		$this->assertSame( $this->strings( $this->book ), $this->stored( $this->book3, 'related_books' ) );
+		$this->save( 'field_book_related', array( $this->book3 ), $this->book );
+		$this->assertSame( array(), $this->stored( $this->book2, 'related_books' ) );
+		$this->assertSame( $this->strings( $this->book ), $this->stored( $this->book3, 'related_books' ) );
 	}
 
 	public function test_relinking_does_not_duplicate(): void {
