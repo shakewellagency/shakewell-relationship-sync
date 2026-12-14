@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * It writes with update_post_meta(), never update_field(), so the ACF filter that triggers it
  * cannot be re-entered from its own writes (that is what prevents an infinite loop).
- * There is no capability check on the other post: whoever may save the first post may link it.
+ * There is no capability check on the other post unless the shakewell_relationship_sync_check_capability filter returns true.
  */
 final class Sync {
 
@@ -108,11 +108,15 @@ final class Sync {
 		$previous = self::ids( get_post_meta( $post_id, $field['name'], true ) );
 		$new      = self::ids( $value );
 
+		// Opt in with the shakewell_relationship_sync_check_capability filter: skip posts the current user may not edit.
+		$check = (bool) apply_filters( 'shakewell_relationship_sync_check_capability', false, $field, $post_id );
+		$may   = static fn( int $id ): bool => ! $check || current_user_can( 'edit_post', $id );
+
 		foreach ( $partners as $partner ) {
-			foreach ( array_diff( $previous, $new ) as $related ) {
+			foreach ( array_filter( array_diff( $previous, $new ), $may ) as $related ) {
 				self::write( $related, $partner, $post_id, false );
 			}
-			foreach ( $new as $related ) {
+			foreach ( array_filter( $new, $may ) as $related ) {
 				self::write( $related, $partner, $post_id, true );
 			}
 		}

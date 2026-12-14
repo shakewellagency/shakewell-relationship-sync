@@ -22,7 +22,7 @@ final class Cli {
 	 * ## OPTIONS
 	 *
 	 * [--dry-run]
-	 * : Report what would change without writing.
+	 * : Report what would change without writing. Lists each missing back-link and exits with status 1 when there is any.
 	 *
 	 * ## EXAMPLES
 	 *
@@ -39,27 +39,31 @@ final class Cli {
 		if ( ! Sync::pairs() ) {
 			\WP_CLI::error( 'No pairs configured. Add them with the shakewell_relationship_sync_pairs filter.' );
 		}
-		$dry    = ! empty( $assoc['dry-run'] );
-		$counts = self::run( $dry );
-		\WP_CLI::success(
-			sprintf(
-				'%s %d posts, %d links. %s %d back-links. Left alone: %d where the other side was full, %d pointing at deleted posts.',
-				$dry ? 'Dry run, checked' : 'Checked',
-				$counts['posts'],
-				$counts['links'],
-				$dry ? 'Would add' : 'Added',
-				$counts['added'],
-				$counts['full'],
-				$counts['dangling']
-			)
+		$dry     = ! empty( $assoc['dry-run'] );
+		$counts  = self::run( $dry );
+		$summary = sprintf(
+			'%s %d posts, %d links. %s %d back-links. Left alone: %d where the other side was full, %d pointing at deleted posts.',
+			$dry ? 'Dry run, checked' : 'Checked',
+			$counts['posts'],
+			$counts['links'],
+			$dry ? 'Would add' : 'Added',
+			$counts['added'],
+			$counts['full'],
+			$counts['dangling']
 		);
+		if ( $dry && $counts['rows'] ) {
+			\WP_CLI\Utils\format_items( 'table', $counts['rows'], array( 'post', 'field', 'missing_link_to' ) );
+			\WP_CLI::warning( $summary );
+			\WP_CLI::halt( 1 ); // There is something to repair.
+		}
+		\WP_CLI::success( $summary );
 	}
 
 	/**
 	 * Walks every post that stores a paired field, in batches, and adds the missing back-links.
 	 *
-	 * @param bool $dry True to count without writing.
-	 * @return array{posts: int, links: int, added: int, full: int, dangling: int}
+	 * @param bool $dry True to count without writing. Each back-link that would be added is then also listed in rows.
+	 * @return array{posts: int, links: int, added: int, full: int, dangling: int, rows: array<int, array{post: int, field: string, missing_link_to: int}>}
 	 */
 	public static function run( bool $dry ): array {
 		$names = array();
@@ -84,6 +88,7 @@ final class Cli {
 			'added'    => 0,
 			'full'     => 0,
 			'dangling' => 0,
+			'rows'     => array(),
 		);
 		$page   = 1;
 		do {
@@ -118,6 +123,13 @@ final class Cli {
 							$status = Sync::write( $related, $partner, $post_id, true, $dry );
 							if ( isset( $counts[ $status ] ) ) {
 								++$counts[ $status ];
+							}
+							if ( $dry && 'added' === $status ) {
+								$counts['rows'][] = array(
+									'post'            => $related,
+									'field'           => $partner,
+									'missing_link_to' => $post_id,
+								);
 							}
 						}
 					}

@@ -37,6 +37,7 @@ final class SyncTest extends WP_UnitTestCase {
 				array( 'review_book', 'review_book' ),
 				array( 'book_parent_series', 'book_parent_series' ),
 				array( 'field_book_featured', 'field_review_featured' ),
+				array( 'related_books', 'related_books' ),
 			)
 		);
 		$this->group( 'book', array(
@@ -44,6 +45,7 @@ final class SyncTest extends WP_UnitTestCase {
 			$this->field( 'field_book_au', 'book_author_relationship', 'relationship' ),
 			$this->field( 'field_book_pp', 'book_parent_series', 'post_object', array( 'multiple' => 0 ) ),
 			$this->field( 'field_book_featured', 'featured_reviews', 'relationship', array( 'max' => 2 ) ),
+			$this->field( 'field_book_related', 'related_books', 'relationship' ),
 		) );
 		$this->group( 'series', array( $this->field( 'field_series_pp', 'book_parent_series', 'relationship' ) ) );
 		$this->group( 'review', array(
@@ -124,6 +126,15 @@ final class SyncTest extends WP_UnitTestCase {
 		$this->save( 'field_book_au', array( $this->author2 ), $this->book );
 		$this->assertSame( array(), $this->stored( $this->author, 'book_author_relationship' ) );
 		$this->assertSame( $this->strings( $this->book ), $this->stored( $this->author2, 'book_author_relationship' ) );
+	}
+
+	public function test_a_field_paired_with_itself_links_posts_of_the_same_type(): void {
+		$this->save( 'field_book_related', array( $this->book2, $this->book3 ), $this->book );
+		$this->assertSame( $this->strings( $this->book ), $this->stored( $this->book2, 'related_books' ) );
+		$this->assertSame( $this->strings( $this->book ), $this->stored( $this->book3, 'related_books' ) );
+		$this->save( 'field_book_related', array( $this->book3 ), $this->book );
+		$this->assertSame( array(), $this->stored( $this->book2, 'related_books' ) );
+		$this->assertSame( $this->strings( $this->book ), $this->stored( $this->book3, 'related_books' ) );
 	}
 
 	public function test_relinking_does_not_duplicate(): void {
@@ -248,6 +259,60 @@ final class SyncTest extends WP_UnitTestCase {
 		$this->assertSame( $this->strings( $this->review ), $this->stored( $this->book, 'review_book' ) );
 	}
 
+	public function test_the_capability_filter_skips_posts_the_user_cannot_edit(): void {
+		add_filter( 'shakewell_relationship_sync_check_capability', '__return_true' );
+		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
+		wp_set_current_user( $editor );
+		$this->save( 'field_review_rv', array( $this->book ), $this->review );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->save( 'field_review_rv', array( $this->book, $this->book2 ), $this->review2 );
+		$this->assertSame( $this->strings( $this->review ), $this->stored( $this->book, 'review_book' ), 'Linking is skipped.' );
+		$this->assertSame( '', $this->stored( $this->book2, 'review_book' ) );
+		$this->save( 'field_review_rv', array(), $this->review );
+		$this->assertSame( $this->strings( $this->review ), $this->stored( $this->book, 'review_book' ), 'Unlinking is skipped.' );
+		wp_set_current_user( $editor );
+		$this->save( 'field_review_rv', array( $this->book2 ), $this->review2 );
+		$this->assertSame( $this->strings( $this->review2 ), $this->stored( $this->book2, 'review_book' ), 'An editor can still link.' );
+	}
+
+	/**
+	 * The class stays defined for the rest of the process, so this runs on its own.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_it_stays_silent_while_post_2_post_for_acf_is_loaded(): void {
+		eval( 'class acf_post2post {}' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged
+		$this->save( 'field_review_rv', array( $this->book ), $this->review );
+		$this->assertSame( '', $this->stored( $this->book, 'review_book' ) );
+	}
+
+	public function test_a_field_group_with_a_template_rule_only_matches_posts_with_that_template(): void {
+		acf_add_local_field_group( array(
+			'key'      => 'group_book_precinct',
+			'title'    => 'book precinct',
+			'fields'   => array( $this->field( 'field_book_precinct', 'book_precinct', 'relationship' ) ),
+			'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'book' ) ) ),
+		) );
+		acf_add_local_field_group( array(
+			'key'      => 'group_precinct_template',
+			'title'    => 'precinct',
+			'fields'   => array( $this->field( 'field_precinct_books', 'book_precinct', 'relationship' ) ),
+			'location' => array( array( array( 'param' => 'page_template', 'operator' => '==', 'value' => 'precinct.php' ) ) ),
+		) );
+		add_filter( 'shakewell_relationship_sync_pairs', static fn( $pairs ) => array_merge( $pairs, array( array( 'book_precinct', 'book_precinct' ) ) ) );
+		$with    = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		$without = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		update_post_meta( $with, '_wp_page_template', 'precinct.php' );
+
+		$this->save( 'field_book_precinct', array( $with, $without ), $this->book );
+
+		$this->assertSame( $this->strings( $this->book ), $this->stored( $with, 'book_precinct' ) );
+		$this->assertSame( '', $this->stored( $without, 'book_precinct' ), 'A page without the template is left alone.' );
+		acf_remove_local_field_group( 'group_book_precinct' );
+		acf_remove_local_field_group( 'group_precinct_template' );
+	}
+
 	public function test_random_saves_leave_relationship_pairs_consistent(): void {
 		mt_srand( 42 );
 		$books = array( $this->book, $this->book2, $this->book3 );
@@ -286,6 +351,12 @@ final class SyncTest extends WP_UnitTestCase {
 		$this->assertSame( 3, $counts['added'] );
 		$this->assertSame( 1, $counts['dangling'] );
 		$this->assertSame( '', $this->stored( $this->book, 'review_book' ) );
+		$this->assertCount( 3, $counts['rows'] );
+		$this->assertContains(
+			array( 'post' => $this->book2, 'field' => 'review_book', 'missing_link_to' => $this->review ),
+			$counts['rows']
+		);
+		$this->assertSame( array(), Cli::run( false )['rows'], 'Rows are only listed on a dry run.' );
 	}
 
 	public function test_repair_adds_back_links_in_order_and_is_idempotent(): void {
