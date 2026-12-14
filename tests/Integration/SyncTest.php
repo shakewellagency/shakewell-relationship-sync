@@ -309,6 +309,8 @@ final class SyncTest extends WP_UnitTestCase {
 
 		$this->assertSame( $this->strings( $this->book ), $this->stored( $with, 'book_precinct' ) );
 		$this->assertSame( '', $this->stored( $without, 'book_precinct' ), 'A page without the template is left alone.' );
+		acf_remove_local_field_group( 'group_book_precinct' );
+		acf_remove_local_field_group( 'group_precinct_template' );
 	}
 
 	public function test_random_saves_leave_relationship_pairs_consistent(): void {
