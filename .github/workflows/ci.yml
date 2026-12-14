@@ -61,4 +61,8 @@ jobs:
         run: npm test
       - name: Plugin Check
         if: matrix.wp == 'latest'
-        run: npm run plugin-check
+        shell: bash
+        # wp plugin check exits 0 even when it reports errors, so fail on any ERROR line.
+        run: |
+          npm run -s plugin-check | tee "$RUNNER_TEMP/plugin-check.txt"
+          ! grep -qP '\tERROR\t' "$RUNNER_TEMP/plugin-check.txt"
