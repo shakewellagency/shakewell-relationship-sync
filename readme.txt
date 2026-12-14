@@ -23,7 +23,7 @@ How it behaves:
 * A single-value side, or a relationship side that has reached its maximum, is left as it is. The plugin never replaces another link.
 * Ignores revisions, autosaves and non-post locations such as options pages and users.
 * Does not listen to trashing, restoring or deleting a post. Links to a trashed post stay until you change them.
-* The other post is updated whenever the editor may save the first post. There is no separate capability check on the other post by default. Return true from the `shakewell_relationship_sync_check_capability` filter to skip posts the current user may not edit.
+* The other post is updated whenever the editor may save the first post. There is no separate capability check on the other post by default. Return true from the `shakewell_relationship_sync_check_capability` filter to skip posts the current user may not edit. The filter receives the field and the post being saved. Saves with no logged-in user (cron, WP-CLI imports) then sync nothing, and a skipped unlink leaves its back-link in place, which `repair` does not remove.
 * It does not use ACF's own "bidirectional" setting, so it also works with data created before that setting existed.
 * No settings screen, no database tables, no front-end output.
 
@@ -98,6 +98,10 @@ Please do not open a public issue. Follow SECURITY.md in the plugin's repository
 Post 2 Post for ACF pairs fields that share a name across field groups. Add one pair per shared name with the filter, using the same field name on both sides. Stored data is already in the right format. The plugin stays silent while Post 2 Post for ACF is active, so you can install both, then deactivate and delete Post 2 Post for ACF. Run `wp shakewell-relationship-sync repair --dry-run` afterwards to confirm nothing is missing. The Post 2 Post tuning filters (`acf/post2post/...`) have no equivalent.
 
 == Changelog ==
+
+= 0.1.2 =
+* The `shakewell_relationship_sync_check_capability` filter makes linking skip posts the current user may not edit. Off by default.
+* `repair --dry-run` lists each missing back-link and exits with status 1 when there is any.
 
 = 0.1.1 =
 * Readme and tests use neutral examples.

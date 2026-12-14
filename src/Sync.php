@@ -109,7 +109,7 @@ final class Sync {
 		$new      = self::ids( $value );
 
 		// Opt in with the shakewell_relationship_sync_check_capability filter: skip posts the current user may not edit.
-		$check = (bool) apply_filters( 'shakewell_relationship_sync_check_capability', false, $field );
+		$check = (bool) apply_filters( 'shakewell_relationship_sync_check_capability', false, $field, $post_id );
 		$may   = static fn( int $id ): bool => ! $check || current_user_can( 'edit_post', $id );
 
 		foreach ( $partners as $partner ) {
