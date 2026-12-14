@@ -313,6 +313,12 @@ final class SyncTest extends WP_UnitTestCase {
 		$this->assertSame( 3, $counts['added'] );
 		$this->assertSame( 1, $counts['dangling'] );
 		$this->assertSame( '', $this->stored( $this->book, 'review_book' ) );
+		$this->assertCount( 3, $counts['rows'] );
+		$this->assertContains(
+			array( 'post' => $this->book2, 'field' => 'review_book', 'missing_link_to' => $this->review ),
+			$counts['rows']
+		);
+		$this->assertSame( array(), Cli::run( false )['rows'], 'Rows are only listed on a dry run.' );
 	}
 
 	public function test_repair_adds_back_links_in_order_and_is_idempotent(): void {
