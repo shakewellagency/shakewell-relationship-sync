@@ -23,7 +23,7 @@ How it behaves:
 * A single-value side, or a relationship side that has reached its maximum, is left as it is. The plugin never replaces another link.
 * Ignores revisions, autosaves and non-post locations such as options pages and users.
 * Does not listen to trashing, restoring or deleting a post. Links to a trashed post stay until you change them.
-* The other post is updated whenever the editor may save the first post. There is no separate capability check on the other post by default. Return true from the `shakewell_relationship_sync_check_capability` filter to skip posts the current user may not edit. The filter receives the field and the post being saved. Saves with no logged-in user (cron, WP-CLI imports) then sync nothing, and a skipped unlink leaves its back-link in place, which `repair` does not remove.
+* The other post is updated whenever the editor may save the first post. There is no separate capability check on the other post by default. Return true from the `shakewell_relationship_sync_check_capability` filter to skip posts the current user may not edit. The filter receives the field and the post being saved. Saves with no logged-in user (cron, WP-CLI imports) then sync nothing, and a skipped unlink leaves its back-link in place, which `repair` does not remove, and a later `repair` can add the link back.
 * It does not use ACF's own "bidirectional" setting, so it also works with data created before that setting existed.
 * No settings screen, no database tables, no front-end output.
 
