@@ -22,7 +22,7 @@ final class Cli {
 	 * ## OPTIONS
 	 *
 	 * [--dry-run]
-	 * : Report what would change without writing.
+	 * : Report what would change without writing. Lists each missing back-link and exits with status 1 when there is any.
 	 *
 	 * ## EXAMPLES
 	 *
@@ -53,7 +53,8 @@ final class Cli {
 		);
 		if ( $dry && $counts['rows'] ) {
 			\WP_CLI\Utils\format_items( 'table', $counts['rows'], array( 'post', 'field', 'missing_link_to' ) );
-			\WP_CLI::error( $summary ); // Exits 1: there is something to repair.
+			\WP_CLI::warning( $summary );
+			\WP_CLI::halt( 1 ); // There is something to repair.
 		}
 		\WP_CLI::success( $summary );
 	}
