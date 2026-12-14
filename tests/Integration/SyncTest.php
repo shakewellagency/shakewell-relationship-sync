@@ -282,7 +282,7 @@ final class SyncTest extends WP_UnitTestCase {
 	 * @preserveGlobalState disabled
 	 */
 	public function test_it_stays_silent_while_post_2_post_for_acf_is_loaded(): void {
-		class_alias( \stdClass::class, 'acf_post2post' );
+		eval( 'class acf_post2post {}' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged
 		$this->save( 'field_review_rv', array( $this->book ), $this->review );
 		$this->assertSame( '', $this->stored( $this->book, 'review_book' ) );
 	}
