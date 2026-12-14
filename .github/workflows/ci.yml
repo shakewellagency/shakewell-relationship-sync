@@ -64,5 +64,5 @@ jobs:
         shell: bash
         # wp plugin check exits 0 even when it reports errors, so fail on any ERROR line.
         run: |
-          npm run -s plugin-check | tee "$RUNNER_TEMP/plugin-check.txt"
-          ! grep -qP '\tERROR\t' "$RUNNER_TEMP/plugin-check.txt"
+          npm run -s plugin-check -- --format=csv | tee "$RUNNER_TEMP/plugin-check.txt"
+          ! grep -q ',ERROR,' "$RUNNER_TEMP/plugin-check.txt"
