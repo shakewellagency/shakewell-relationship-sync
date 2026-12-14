@@ -259,6 +259,22 @@ final class SyncTest extends WP_UnitTestCase {
 		$this->assertSame( $this->strings( $this->review ), $this->stored( $this->book, 'review_book' ) );
 	}
 
+	public function test_the_capability_filter_skips_posts_the_user_cannot_edit(): void {
+		add_filter( 'shakewell_relationship_sync_check_capability', '__return_true' );
+		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
+		wp_set_current_user( $editor );
+		$this->save( 'field_review_rv', array( $this->book ), $this->review );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->save( 'field_review_rv', array( $this->book, $this->book2 ), $this->review2 );
+		$this->assertSame( $this->strings( $this->review ), $this->stored( $this->book, 'review_book' ), 'Linking is skipped.' );
+		$this->assertSame( '', $this->stored( $this->book2, 'review_book' ) );
+		$this->save( 'field_review_rv', array(), $this->review );
+		$this->assertSame( $this->strings( $this->review ), $this->stored( $this->book, 'review_book' ), 'Unlinking is skipped.' );
+		wp_set_current_user( $editor );
+		$this->save( 'field_review_rv', array( $this->book2 ), $this->review2 );
+		$this->assertSame( $this->strings( $this->review2 ), $this->stored( $this->book2, 'review_book' ), 'An editor can still link.' );
+	}
+
 	public function test_random_saves_leave_relationship_pairs_consistent(): void {
 		mt_srand( 42 );
 		$books = array( $this->book, $this->book2, $this->book3 );
