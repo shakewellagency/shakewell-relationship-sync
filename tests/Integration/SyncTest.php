@@ -275,6 +275,42 @@ final class SyncTest extends WP_UnitTestCase {
 		$this->assertSame( $this->strings( $this->review2 ), $this->stored( $this->book2, 'review_book' ), 'An editor can still link.' );
 	}
 
+	/**
+	 * The class stays defined for the rest of the process, so this runs on its own.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_it_stays_silent_while_post_2_post_for_acf_is_loaded(): void {
+		class_alias( \stdClass::class, 'acf_post2post' );
+		$this->save( 'field_review_rv', array( $this->book ), $this->review );
+		$this->assertSame( '', $this->stored( $this->book, 'review_book' ) );
+	}
+
+	public function test_a_field_group_with_a_template_rule_only_matches_posts_with_that_template(): void {
+		acf_add_local_field_group( array(
+			'key'      => 'group_book_precinct',
+			'title'    => 'book precinct',
+			'fields'   => array( $this->field( 'field_book_precinct', 'book_precinct', 'relationship' ) ),
+			'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'book' ) ) ),
+		) );
+		acf_add_local_field_group( array(
+			'key'      => 'group_precinct_template',
+			'title'    => 'precinct',
+			'fields'   => array( $this->field( 'field_precinct_books', 'book_precinct', 'relationship' ) ),
+			'location' => array( array( array( 'param' => 'page_template', 'operator' => '==', 'value' => 'precinct.php' ) ) ),
+		) );
+		add_filter( 'shakewell_relationship_sync_pairs', static fn( $pairs ) => array_merge( $pairs, array( array( 'book_precinct', 'book_precinct' ) ) ) );
+		$with    = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		$without = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		update_post_meta( $with, '_wp_page_template', 'precinct.php' );
+
+		$this->save( 'field_book_precinct', array( $with, $without ), $this->book );
+
+		$this->assertSame( $this->strings( $this->book ), $this->stored( $with, 'book_precinct' ) );
+		$this->assertSame( '', $this->stored( $without, 'book_precinct' ), 'A page without the template is left alone.' );
+	}
+
 	public function test_random_saves_leave_relationship_pairs_consistent(): void {
 		mt_srand( 42 );
 		$books = array( $this->book, $this->book2, $this->book3 );
