@@ -55,7 +55,7 @@ wp shakewell-relationship-sync repair --dry-run
 wp shakewell-relationship-sync repair
 `
 
-The command walks every post that stores a paired field, in batches, and adds the missing back-links. It never removes anything and is safe to run again. It reports posts and links checked, back-links added, links left alone because the other side was full, and links that point at deleted posts.
+The command walks every post that stores a paired field, in batches, and adds the missing back-links. It never removes anything and is safe to run again. With `--dry-run` it also lists each missing back-link and exits with an error when there is something to repair. It reports posts and links checked, back-links added, links left alone because the other side was full, and links that point at deleted posts.
 
 = External services =
 
