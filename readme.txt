@@ -4,7 +4,7 @@ Tags: acf, relationship, post object, bidirectional, advanced custom fields
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.1.2
+Stable tag: 0.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -98,6 +98,10 @@ Please do not open a public issue. Follow SECURITY.md in the plugin's repository
 Post 2 Post for ACF pairs fields that share a name across field groups. Add one pair per shared name with the filter, using the same field name on both sides. Stored data is already in the right format. The plugin stays silent while Post 2 Post for ACF is active, so you can install both, then deactivate and delete Post 2 Post for ACF. Run `wp shakewell-relationship-sync repair --dry-run` afterwards to confirm nothing is missing. The Post 2 Post tuning filters (`acf/post2post/...`) have no equivalent.
 
 == Changelog ==
+
+= 0.1.3 =
+* `repair` and `repair --dry-run` are no longer slow on large sites: posts are found with a single meta query filtered by field name.
+* `repair` releases the object cache after each batch, so large runs use much less memory.
 
 = 0.1.2 =
 * The `shakewell_relationship_sync_check_capability` filter makes linking skip posts the current user may not edit. Off by default.
