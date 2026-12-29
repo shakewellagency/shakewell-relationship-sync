@@ -388,6 +388,29 @@ final class SyncTest extends WP_UnitTestCase {
 		$this->assertCount( 205, Sync::ids( $this->stored( $this->book, 'review_book' ) ) );
 	}
 
+	/** One postmeta join per paired name multiplies each post's meta rows together: a large site never finishes. */
+	public function test_repair_finds_posts_with_one_meta_join_filtered_by_key(): void {
+		$this->one_sided();
+		for ( $i = 0; $i < 20; $i++ ) {
+			add_post_meta( $this->review, 'unrelated_' . $i, $i );
+		}
+		$lookups = array();
+		$capture = static function ( $sql ) use ( &$lookups ) {
+			if ( false !== strpos( $sql, 'JOIN' ) && false !== strpos( $sql, 'review_book' ) ) {
+				$lookups[] = $sql;
+			}
+			return $sql;
+		};
+		add_filter( 'query', $capture );
+		$counts = Cli::run( true );
+		remove_filter( 'query', $capture );
+
+		$this->assertSame( 3, $counts['added'] );
+		$this->assertCount( 1, $lookups );
+		$this->assertSame( 1, substr_count( $lookups[0], 'JOIN' ), $lookups[0] );
+		$this->assertMatchesRegularExpression( '/meta_key IN \(/', $lookups[0] );
+	}
+
 	public function test_notice_shows_only_when_acf_is_missing_and_user_can_activate_plugins(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		ob_start();

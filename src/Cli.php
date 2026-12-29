@@ -73,16 +73,16 @@ final class Cli {
 				$names[] = $field ? $field['name'] : $wanted;
 			}
 		}
-		$names      = array_values( array_unique( $names ) );
-		$meta_query = array( 'relation' => 'OR' );
-		foreach ( $names as $name ) {
-			$meta_query[] = array(
-				'key'     => $name,
-				'compare' => 'EXISTS',
-			);
-		}
-		$types  = array_values( array_diff( get_post_types(), array( 'revision', 'nav_menu_item', 'customize_changeset' ) ) );
-		$counts = array(
+		$names = array_values( array_unique( $names ) );
+		// One clause for all names. A clause per name joins postmeta once per name, multiplying every post's meta rows together.
+		$meta_query = array(
+			array(
+				'key'         => $names,
+				'compare_key' => 'IN',
+			),
+		);
+		$types      = array_values( array_diff( get_post_types(), array( 'revision', 'nav_menu_item', 'customize_changeset' ) ) );
+		$counts     = array(
 			'posts'    => 0,
 			'links'    => 0,
 			'added'    => 0,
@@ -90,7 +90,7 @@ final class Cli {
 			'dangling' => 0,
 			'rows'     => array(),
 		);
-		$page   = 1;
+		$page       = 1;
 		do {
 			$ids = get_posts(
 				array(
