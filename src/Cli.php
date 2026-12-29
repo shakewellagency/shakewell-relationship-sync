@@ -135,6 +135,7 @@ final class Cli {
 					}
 				}
 			}
+			wp_cache_flush_runtime(); // Or every post's meta stays in memory until the end.
 			$full_batch = count( $ids ) === self::BATCH;
 		} while ( $full_batch );
 
